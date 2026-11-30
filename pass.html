@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PassVault - ワンクリック・パスワード管理（Web配信・生体認証対応）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-indigo-600 selection:text-white">
+
+  <!-- トップナビゲーションバー -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- ロゴ・タイトル・配信プロトコルバッジ -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-500 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg font-bold tracking-tight leading-tight">PassVault</h1>
+            <span id="protocolBadge" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+              checking...
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-tight">ワンクリック ID・PWコピー / Web配信・ホーム画面対応</p>
+        </div>
+      </div>
+
+      <!-- アクションボタン群 -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Web配信・ホーム画面追加ガイドボタン -->
+        <button id="btnWebGuideModal" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+          title="http:// / https:// 配信とスマホホーム追加ガイド">
+          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+          </svg>
+          <span class="hidden sm:inline">配信・ホーム追加</span>
+        </button>
+
+        <!-- マスターパスワード・ロックボタン -->
+        <button id="btnMasterLockAction" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+          <svg id="iconMasterLock" class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+          </svg>
+          <span id="labelMasterLock">暗号化ロック設定</span>
+        </button>
+
+        <!-- バックアップメニューボタン -->
+        <button id="btnBackupModal" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+          title="データのバックアップ出力・復元">
+          <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span class="hidden sm:inline">バックアップ</span>
+        </button>
+
+        <!-- 新規ボタン追加 -->
+        <button id="btnOpenAddModal" type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>新規登録</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ領域 -->
+  <main id="mainAppContainer" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+    <!-- プロトコル診断バナー（file:// 検出時や http:// 配信時の案内） -->
+    <div id="protocolStatusBanner" class="mb-5 px-4 py-3 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div id="protocolStatusText" class="flex items-start sm:items-center gap-2.5 leading-relaxed">
+        <!-- JavaScriptでプロトコル状態を描画 -->
+      </div>
+      <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+        <button id="btnOpenGuideFromBanner" type="button"
+          class="px-3 py-1.5 rounded-lg font-semibold bg-white/90 hover:bg-white text-slate-800 border border-slate-200 shadow-2xs transition cursor-pointer">
+          配信・ホーム追加手順
+        </button>
+        <button id="btnDismissProtocolBanner" type="button"
+          class="px-2.5 py-1.5 rounded-lg font-medium opacity-75 hover:opacity-100 transition cursor-pointer">
+          閉じる
+        </button>
+      </div>
+    </div>
+
+    <!-- 検索・表示オプションバー -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-3.5 sm:p-4 mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <!-- 検索ボックス -->
+      <div class="relative flex-1">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+        </svg>
+        <input id="searchInput" type="text" placeholder="サービス名・ボタン名・ユーザー名で絞り込み..."
+          class="w-full pl-10 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+        <button id="btnClearSearch" type="button"
+          class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+          title="検索をクリア">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 表示設定・件数バッジ -->
+      <div class="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-600">
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 transition">
+          <input id="toggleShowServiceOnButtons" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer" />
+          <span class="font-medium">ボタン内に名前を表示</span>
+        </label>
+        <span id="itemCountBadge" class="px-3 py-2 rounded-xl bg-slate-100 font-semibold text-slate-700 whitespace-nowrap">
+          0 件
+        </span>
+      </div>
+    </div>
+
+    <!-- パスワードカード一覧グリッド -->
+    <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <!-- JavaScriptで動的にカードを描画 -->
+    </div>
+
+    <!-- 0件または検索結果なしの表示 -->
+    <div id="emptyState" class="hidden text-center py-16 px-4 bg-white rounded-2xl border border-dashed border-slate-300">
+      <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+        </svg>
+      </div>
+      <p id="emptyStateTitle" class="text-base font-semibold text-slate-700 mb-1">登録されているデータがありません</p>
+      <p id="emptyStateDesc" class="text-xs text-slate-500 mb-4">右上の「新規登録」ボタンから、よく使うサービス名・ID・パスワードを登録してください。</p>
+      <button id="btnEmptyAdd" type="button"
+        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">
+        <span>＋ 最初のアカウントを登録</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- ロック画面オーバーレイ（マスターパスワード有効かつロック中のみ表示） -->
+  <div id="lockScreenOverlay" class="hidden fixed inset-0 z-40 bg-slate-900/95 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 sm:p-8 border border-slate-200">
+      <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto mb-4 shadow-md">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+      <h2 class="text-xl font-bold text-center text-slate-900 mb-1">PassVault はロックされています</h2>
+      <p class="text-xs text-center text-slate-500 mb-5">AES-256暗号化データを復号するため、マスターパスワードを入力するか生体認証をご利用ください。</p>
+
+      <!-- WebAuthn 生体認証ロック解除ボタン -->
+      <div id="webauthnUnlockBox" class="hidden mb-5">
+        <button id="btnBiometricUnlock" type="button"
+          class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4" />
+          </svg>
+          <span>指紋・生体認証でロック解除を試行</span>
+        </button>
+        <p id="biometricStatusMsg" class="hidden text-[11px] text-slate-500 text-center mt-2 leading-relaxed"></p>
+        <div class="relative my-4">
+          <div class="absolute inset-0 flex items-center">
+            <div class="w-full border-t border-slate-200"></div>
+          </div>
+          <div class="relative flex justify-center text-[11px]">
+            <span class="bg-white px-2 text-slate-400">またはマスターパスワードで復号</span>
+          </div>
+        </div>
+      </div>
+
+      <form id="unlockForm" class="space-y-4">
+        <div>
+          <label for="unlockPasswordInput" class="block text-xs font-semibold text-slate-700 mb-1.5">マスターパスワード</label>
+          <input id="unlockPasswordInput" type="password" required autocomplete="current-password"
+            placeholder="マスターパスワードを入力"
+            class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <p id="unlockErrorMsg" class="hidden text-xs text-rose-600 font-medium mt-1.5">パスワードが正しくありません。もう一度お試しください。</p>
+        </div>
+        <button type="submit"
+          class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+          マスターパスワードで解除
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 新規登録・編集モーダル -->
+  <div id="entryModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 sm:p-6 border border-slate-200 my-auto">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+        <h2 id="entryModalTitle" class="text-lg font-bold text-slate-900">新規アカウント登録</h2>
+        <button id="btnCloseEntryModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="entryForm" class="space-y-4">
+        <input type="hidden" id="entryId" />
+
+        <!-- ボタン名 / サービス名 -->
+        <div>
+          <label for="inputServiceName" class="block text-xs font-bold text-slate-700 mb-1">
+            ボタン名 / サービス名 <span class="text-rose-500">*</span>
+          </label>
+          <input id="inputServiceName" type="text" required placeholder="例: Amazon、楽天銀行、社内ポータル"
+            class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <!-- ユーザー名 / ID -->
+        <div>
+          <label for="inputUsername" class="block text-xs font-bold text-slate-700 mb-1">
+            ユーザー名 / メールアドレス / ID <span class="text-rose-500">*</span>
+          </label>
+          <input id="inputUsername" type="text" required placeholder="例: taro.yamada@example.com"
+            class="w-full px-3.5 py-2.5 text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <!-- パスワード + 自動生成ツール -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="inputPassword" class="block text-xs font-bold text-slate-700">
+              パスワード <span class="text-rose-500">*</span>
+            </label>
+            <button id="btnToggleGenerator" type="button"
+              class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>強力なパスワードを自動生成</span>
+            </button>
+          </div>
+
+          <div class="relative">
+            <input id="inputPassword" type="password" required placeholder="パスワードを入力または自動生成"
+              class="w-full pl-3.5 pr-11 py-2.5 text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="btnToggleInputPwVisibility" type="button"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+              title="表示/非表示を切り替え">
+              <svg id="iconInputEye" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- パスワード自動生成サブパネル -->
+          <div id="generatorPanel" class="hidden mt-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">文字数: <span id="genLengthVal" class="text-indigo-600 font-bold">16</span> 文字</span>
+              <input id="genLengthSlider" type="range" min="8" max="32" value="16" class="w-36 accent-indigo-600 cursor-pointer" />
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="genIncludeSymbols" type="checkbox" checked class="rounded text-indigo-600 cursor-pointer" />
+                <span>記号を含める (!@#$%...)</span>
+              </label>
+              <button id="btnExecuteGenerate" type="button"
+                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold transition cursor-pointer">
+                生成して反映
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- メモ（任意） -->
+        <div>
+          <label for="inputNote" class="block text-xs font-bold text-slate-700 mb-1">メモ / ログインURL（任意）</label>
+          <input id="inputNote" type="text" placeholder="例: 秘密の質問の答え、URLなど"
+            class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
+          <button id="btnCancelEntryModal" type="button"
+            class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+            キャンセル
+          </button>
+          <button type="submit"
+            class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition cursor-pointer">
+            保存する
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- マスターパスワード設定・WebAuthn生体認証・ロック管理モーダル -->
+  <div id="masterModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-200 my-auto">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+        <h2 class="text-lg font-bold text-slate-900">暗号化・生体認証ロック設定</h2>
+        <button id="btnCloseMasterModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 暗号化未設定時のフォーム -->
+      <div id="masterSetupSection">
+        <p class="text-xs text-slate-600 leading-relaxed mb-4">
+          マスターパスワードを設定すると、すべてのアカウント情報が <strong>AES-256-GCM</strong> で暗号化されて保存されます。離席時のワンクリックロックや生体認証（WebAuthn）の連携も利用できます。
+        </p>
+        <form id="setupMasterForm" class="space-y-3.5">
+          <div>
+            <label for="newMasterPw" class="block text-xs font-bold text-slate-700 mb-1">新しいマスターパスワード（4文字以上）</label>
+            <input id="newMasterPw" type="password" minlength="4" required placeholder="マスターパスワードを設定"
+              class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="confirmMasterPw" class="block text-xs font-bold text-slate-700 mb-1">確認のため再入力</label>
+            <input id="confirmMasterPw" type="password" minlength="4" required placeholder="もう一度入力"
+              class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <p id="setupMasterError" class="hidden text-xs text-rose-600 font-medium"></p>
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" id="btnCancelMasterSetup" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">閉じる</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer">暗号化を有効にする</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 暗号化有効時のメニュー -->
+      <div id="masterManageSection" class="hidden space-y-4">
+        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2.5">
+          <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span>現在、マスターパスワードによるAES-256暗号化保護が有効です。</span>
+        </div>
+
+        <!-- WebAuthn 指紋・生体認証 登録セクション -->
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">指紋・生体認証（WebAuthn）</span>
+            <span id="webauthnStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-700">未登録</span>
+          </div>
+          <p class="text-[11px] text-slate-600 leading-relaxed">
+            <code class="font-mono">http://localhost</code> または <code class="font-mono">https://</code> 環境で端末の生体認証（指紋・Face ID等）を登録できます。ブラウザ単体では暗号鍵を直接復元できないため、生体認証成功後にマスターパスワード入力欄へフォーカス／解除試行を行います。
+          </p>
+          <div class="flex items-center gap-2 pt-1">
+            <button id="btnRegisterBiometric" type="button"
+              class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer">
+              指紋・生体認証を登録する
+            </button>
+            <button id="btnClearBiometric" type="button"
+              class="hidden py-2 px-3 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs font-medium transition cursor-pointer">
+              解除
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <button id="btnLockNow" type="button"
+            class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer">
+            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <span>今すぐ画面をロックする</span>
+          </button>
+
+          <button id="btnDisableEncryption" type="button"
+            class="w-full py-2 px-4 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">
+            マスターパスワードを解除する（通常保存に戻す）
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Web配信（http:// / https://）＆スマホホーム画面追加ガイドモーダル -->
+  <div id="webGuideModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 border border-slate-200 my-auto">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+        <h2 class="text-lg font-bold text-slate-900">http:// / https:// 配信とホーム画面追加</h2>
+        <button id="btnCloseWebGuideModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs text-slate-600 leading-relaxed">
+        <div id="guideCurrentEnvBox" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <!-- JavaScriptで現在のURL・プロトコルを表示 -->
+        </div>
+
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 mb-1.5">1. なぜ「http://」または「https://」で開くのか？</h3>
+          <p>
+            スマホに保存したHTMLファイルを <code class="font-mono">file://</code> で直接開くと、ブラウザやOSの仕様により「ホーム画面に追加」が表示されなかったり、生体認証（WebAuthn）が制限されたりすることがあります。ローカルWebサーバーやGitHub PagesなどのWebサーバー経由（<code class="font-mono">http://</code> または <code class="font-mono">https://</code>）で配信するのがおすすめです。
+          </p>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 mb-1.5">2. ローカルで簡単に http:// 配信する例（PC）</h3>
+          <div class="bg-slate-900 text-slate-100 font-mono text-[11px] p-3 rounded-xl overflow-x-auto space-y-1">
+            <div># Pythonがある場合（対象フォルダで実行）</div>
+            <div class="text-emerald-300">python3 -m http.server 8000</div>
+            <div class="pt-1 text-slate-400"># 同一Wi-Fiのスマホから http://PCのIPアドレス:8000/password_manager.html でアクセス</div>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 mb-1.5">3. スマホのホーム画面に追加する手順</h3>
+          <ul class="list-disc pl-4 space-y-1">
+            <li><strong>Android（Chrome）</strong>: 通常タブでURLを開き、右上の「︙」＞「ホーム画面に追加」または「アプリをインストール」を選択。</li>
+            <li><strong>iPhone（Safari）</strong>: SafariでURLを開き、共有ボタン（□↑）＞下へスクロールして「ホーム画面に追加」を選択。</li>
+          </ul>
+        </div>
+
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+          <strong>ご注意：</strong> <code class="font-mono">file://</code> と <code class="font-mono">http://</code>（または <code class="font-mono">https://</code>）ではブラウザの保存領域（<code class="font-mono">localStorage</code>）が別々に扱われます。移行時は事前に「バックアップ」からJSON出力してください。
+        </div>
+
+        <div class="pt-2 flex justify-end">
+          <button id="btnCloseWebGuideBottom" type="button"
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition cursor-pointer">
+            閉じる
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- バックアップ出力・復元モーダル -->
+  <div id="backupModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+        <h2 class="text-lg font-bold text-slate-900">バックアップ出力・復元</h2>
+        <button id="btnCloseBackupModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs text-slate-600">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-800">1. ファイルに保存（エクスポート）</h3>
+          <p>登録した全データをJSONファイルとしてダウンロードします。オリジン（<code class="font-mono">file://</code> / <code class="font-mono">http://</code> / <code class="font-mono">https://</code>）間の移行やバックアップにご利用ください。</p>
+          <button id="btnExportJson" type="button"
+            class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition cursor-pointer">
+            JSONファイルをダウンロード
+          </button>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-800">2. ファイルから復元（インポート）</h3>
+          <p>保存したバックアップファイル（.json）を選択してデータを読み込みます（現在のリストに追記されます）。</p>
+          <label class="block w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/60 hover:bg-indigo-50 text-indigo-700 font-semibold text-center cursor-pointer transition">
+            <span>バックアップファイル (.json) を選択</span>
+            <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- カスタム確認ダイアログモーダル（alert/confirm代替） -->
+  <div id="confirmDialogModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 border border-slate-200">
+      <h3 id="confirmDialogTitle" class="text-base font-bold text-slate-900 mb-2">確認</h3>
+      <p id="confirmDialogMessage" class="text-xs text-slate-600 leading-relaxed mb-5"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btnConfirmCancel" type="button" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">キャンセル</button>
+        <button id="btnConfirmOk" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- コピー完了通知トースト -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-[calc(100%-2.5rem)] sm:w-auto"></div>
+
+  <script>
+    /**
+     * PassVault - ワンクリック・パスワード管理アプリケーション（Web配信・生体認証対応版）
+     * 特徴:
+     * - サービス名ごとに「ユーザー名コピー」「パスワードコピー」の2つのボタンを配置
+     * - http:// / https:// / file:// のプロトコル診断とホーム画面追加ガイドを表示
+     * - LocalStorage自動保存 + Web Crypto API (PBKDF2 + AES-GCM) による暗号化ロック
+     * - WebAuthn (navigator.credentials) による指紋・生体認証の登録とロック解除試行
+     */
+
+    const STORAGE_KEY_DATA = 'passvault_entries_v1';
+    const STORAGE_KEY_ENCRYPTED = 'passvault_encrypted_v1';
+    const STORAGE_KEY_PREFS = 'passvault_prefs_v1';
+    const STORAGE_KEY_WEBAUTHN = 'passvault_webauthn_cred_v1';
+
+    let state = {
+      entries: [],
+      searchQuery: '',
+      showServiceOnButtons: true,
+      isEncrypted: false,
+      isLocked: false,
+      activeMasterPassword: null,
+      revealedCardIds: new Set(),
+      webauthnCredIdB64: null,
+    };
+
+    const el = {
+      protocolBadge: document.getElementById('protocolBadge'),
+      protocolStatusBanner: document.getElementById('protocolStatusBanner'),
+      protocolStatusText: document.getElementById('protocolStatusText'),
+      btnOpenGuideFromBanner: document.getElementById('btnOpenGuideFromBanner'),
+      btnDismissProtocolBanner: document.getElementById('btnDismissProtocolBanner'),
+      btnWebGuideModal: document.getElementById('btnWebGuideModal'),
+      webGuideModal: document.getElementById('webGuideModal'),
+      btnCloseWebGuideModal: document.getElementById('btnCloseWebGuideModal'),
+      btnCloseWebGuideBottom: document.getElementById('btnCloseWebGuideBottom'),
+      guideCurrentEnvBox: document.getElementById('guideCurrentEnvBox'),
+
+      cardsGrid: document.getElementById('cardsGrid'),
+      emptyState: document.getElementById('emptyState'),
+      emptyStateTitle: document.getElementById('emptyStateTitle'),
+      emptyStateDesc: document.getElementById('emptyStateDesc'),
+      itemCountBadge: document.getElementById('itemCountBadge'),
+      searchInput: document.getElementById('searchInput'),
+      btnClearSearch: document.getElementById('btnClearSearch'),
+      toggleShowServiceOnButtons: document.getElementById('toggleShowServiceOnButtons'),
+
+      lockScreenOverlay: document.getElementById('lockScreenOverlay'),
+      unlockForm: document.getElementById('unlockForm'),
+      unlockPasswordInput: document.getElementById('unlockPasswordInput'),
+      unlockErrorMsg: document.getElementById('unlockErrorMsg'),
+      webauthnUnlockBox: document.getElementById('webauthnUnlockBox'),
+      btnBiometricUnlock: document.getElementById('btnBiometricUnlock'),
+      biometricStatusMsg: document.getElementById('biometricStatusMsg'),
+
+      btnMasterLockAction: document.getElementById('btnMasterLockAction'),
+      iconMasterLock: document.getElementById('iconMasterLock'),
+      labelMasterLock: document.getElementById('labelMasterLock'),
+      masterModal: document.getElementById('masterModal'),
+      btnCloseMasterModal: document.getElementById('btnCloseMasterModal'),
+      masterSetupSection: document.getElementById('masterSetupSection'),
+      masterManageSection: document.getElementById('masterManageSection'),
+      setupMasterForm: document.getElementById('setupMasterForm'),
+      newMasterPw: document.getElementById('newMasterPw'),
+      confirmMasterPw: document.getElementById('confirmMasterPw'),
+      setupMasterError: document.getElementById('setupMasterError'),
+      btnCancelMasterSetup: document.getElementById('btnCancelMasterSetup'),
+      webauthnStatusBadge: document.getElementById('webauthnStatusBadge'),
+      btnRegisterBiometric: document.getElementById('btnRegisterBiometric'),
+      btnClearBiometric: document.getElementById('btnClearBiometric'),
+      btnLockNow: document.getElementById('btnLockNow'),
+      btnDisableEncryption: document.getElementById('btnDisableEncryption'),
+
+      entryModal: document.getElementById('entryModal'),
+      entryModalTitle: document.getElementById('entryModalTitle'),
+      entryForm: document.getElementById('entryForm'),
+      entryId: document.getElementById('entryId'),
+      inputServiceName: document.getElementById('inputServiceName'),
+      inputUsername: document.getElementById('inputUsername'),
+      inputPassword: document.getElementById('inputPassword'),
+      inputNote: document.getElementById('inputNote'),
+      btnOpenAddModal: document.getElementById('btnOpenAddModal'),
+      btnEmptyAdd: document.getElementById('btnEmptyAdd'),
+      btnCloseEntryModal: document.getElementById('btnCloseEntryModal'),
+      btnCancelEntryModal: document.getElementById('btnCancelEntryModal'),
+      btnToggleInputPwVisibility: document.getElementById('btnToggleInputPwVisibility'),
+
+      btnToggleGenerator: document.getElementById('btnToggleGenerator'),
+      generatorPanel: document.getElementById('generatorPanel'),
+      genLengthSlider: document.getElementById('genLengthSlider'),
+      genLengthVal: document.getElementById('genLengthVal'),
+      genIncludeSymbols: document.getElementById('genIncludeSymbols'),
+      btnExecuteGenerate: document.getElementById('btnExecuteGenerate'),
+
+      btnBackupModal: document.getElementById('btnBackupModal'),
+      backupModal: document.getElementById('backupModal'),
+      btnCloseBackupModal: document.getElementById('btnCloseBackupModal'),
+      btnExportJson: document.getElementById('btnExportJson'),
+      inputImportJson: document.getElementById('inputImportJson'),
+
+      confirmDialogModal: document.getElementById('confirmDialogModal'),
+      confirmDialogTitle: document.getElementById('confirmDialogTitle'),
+      confirmDialogMessage: document.getElementById('confirmDialogMessage'),
+      btnConfirmCancel: document.getElementById('btnConfirmCancel'),
+      btnConfirmOk: document.getElementById('btnConfirmOk'),
+
+      toastContainer: document.getElementById('toastContainer'),
+    };
+
+    // =========================================================================
+    // 1. プロトコル診断（http:// / https:// / file://） & WebAuthn 判定
+    // =========================================================================
+    function getProtocolInfo() {
+      const proto = window.location.protocol; // 'http:', 'https:', 'file:'
+      const hostname = window.location.hostname || '';
+      const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+      const isWebHttp = proto === 'http:' || proto === 'https:';
+      const isWebAuthnContext = Boolean(
+        window.PublicKeyCredential &&
+        navigator.credentials &&
+        (proto === 'https:' || isLocalhost)
+      );
+
+      return {
+        proto,
+        hostname,
+        origin: window.location.origin || `${proto}//`,
+        isLocalhost,
+        isWebHttp,
+        isWebAuthnContext,
+      };
+    }
+
+    function renderProtocolBanner() {
+      const info = getProtocolInfo();
+      el.protocolBadge.textContent = info.proto.replace(':', '') || 'unknown';
+
+      if (info.proto === 'https:') {
+        el.protocolBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-900/80 text-emerald-300 border border-emerald-700';
+        el.protocolStatusBanner.className = 'mb-5 px-4 py-3 rounded-2xl border bg-emerald-50/90 border-emerald-200 text-emerald-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        el.protocolStatusText.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 mt-1 sm:mt-0"></span>
+          <span><strong>HTTPS配信中</strong>：スマホのホーム画面追加や生体認証（WebAuthn）に対応した安全なWeb環境で動作しています。</span>
+        `;
+      } else if (info.proto === 'http:') {
+        el.protocolBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-sky-900/80 text-sky-300 border border-sky-700';
+        el.protocolStatusBanner.className = 'mb-5 px-4 py-3 rounded-2xl border bg-sky-50 border-sky-200 text-sky-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        el.protocolStatusText.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-500 shrink-0 mt-1 sm:mt-0"></span>
+          <span>
+            <strong>HTTP（${escapeHtml(info.hostname || 'localhost')}）配信中</strong>：Webサーバー経由で開いているためホーム画面追加に対応しています。${
+              info.isLocalhost
+                ? 'localhostのためWebAuthn生体認証も利用可能です。'
+                : '※生体認証（WebAuthn）はセキュリティ仕様上、https:// または localhost で有効になります。'
+            }
+          </span>
+        `;
+      } else {
+        el.protocolBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-amber-900/80 text-amber-300 border border-amber-700';
+        el.protocolStatusBanner.className = 'mb-5 px-4 py-3 rounded-2xl border bg-amber-50 border-amber-300 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        el.protocolStatusText.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1 sm:mt-0"></span>
+          <span>
+            <strong>ローカルファイル（file://）で開いています</strong>：スマホのChrome等で「ホーム画面に追加」が出ない場合や生体認証が制限される場合は、<strong>http://</strong> または <strong>https://</strong> のWebサーバー経由で配信して開いてください。
+          </span>
+        `;
+      }
+    }
+
+    function openWebGuideModal() {
+      const info = getProtocolInfo();
+      el.guideCurrentEnvBox.innerHTML = `
+        <div class="font-bold text-slate-800 mb-1">現在のアクセス環境</div>
+        <div class="font-mono text-[11px] text-slate-700 break-all">Protocol: ${escapeHtml(info.proto)}</div>
+        <div class="font-mono text-[11px] text-slate-700 break-all">Origin: ${escapeHtml(info.origin)}</div>
+        <div class="text-[11px] text-slate-500 mt-1">
+          WebAuthn対応コンテキスト: <strong>${info.isWebAuthnContext ? '有効（https:// または localhost）' : '対象外（https:// または localhost で有効）'}</strong>
+        </div>
+      `;
+      el.webGuideModal.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 2. Web Crypto API (AES-GCM + PBKDF2) & WebAuthn ヘルパー
+    // =========================================================================
+    async function deriveKeyFromPassword(password, salt) {
+      const enc = new TextEncoder();
+      const keyMaterial = await window.crypto.subtle.importKey(
+        'raw',
+        enc.encode(password),
+        { name: 'PBKDF2' },
+        false,
+        ['deriveKey']
+      );
+      return window.crypto.subtle.deriveKey(
+        {
+          name: 'PBKDF2',
+          salt: salt,
+          iterations: 120000,
+          hash: 'SHA-256',
+        },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    function bufferToBase64(buf) {
+      const bytes = new Uint8Array(buf);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+
+    function base64ToBuffer(base64) {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes.buffer;
+    }
+
+    async function encryptEntriesData(entries, password) {
+      const salt = window.crypto.getRandomValues(new Uint8Array(16));
+      const iv = window.crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKeyFromPassword(password, salt);
+      const enc = new TextEncoder();
+      const plaintext = enc.encode(JSON.stringify(entries));
+
+      const ciphertext = await window.crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: iv },
+        key,
+        plaintext
+      );
+
+      return JSON.stringify({
+        salt: bufferToBase64(salt),
+        iv: bufferToBase64(iv),
+        ciphertext: bufferToBase64(ciphertext),
+      });
+    }
+
+    async function decryptEntriesData(encryptedJsonStr, password) {
+      const payload = JSON.parse(encryptedJsonStr);
+      const salt = new Uint8Array(base64ToBuffer(payload.salt));
+      const iv = new Uint8Array(base64ToBuffer(payload.iv));
+      const ciphertext = base64ToBuffer(payload.ciphertext);
+      const key = await deriveKeyFromPassword(password, salt);
+
+      const decryptedBuffer = await window.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: iv },
+        key,
+        ciphertext
+      );
+      const dec = new TextDecoder();
+      return JSON.parse(dec.decode(decryptedBuffer));
+    }
+
+    function loadWebAuthnCredId() {
+      try {
+        state.webauthnCredIdB64 = localStorage.getItem(STORAGE_KEY_WEBAUTHN) || null;
+      } catch (e) {
+        state.webauthnCredIdB64 = null;
+      }
+      updateWebAuthnUI();
+    }
+
+    function updateWebAuthnUI() {
+      const info = getProtocolInfo();
+      const hasCred = Boolean(state.webauthnCredIdB64);
+
+      if (hasCred) {
+        el.webauthnStatusBadge.textContent = '登録済み';
+        el.webauthnStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800';
+        el.btnClearBiometric.classList.remove('hidden');
+      } else {
+        el.webauthnStatusBadge.textContent = '未登録';
+        el.webauthnStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-700';
+        el.btnClearBiometric.classList.add('hidden');
+      }
+
+      if (hasCred && info.isWebAuthnContext) {
+        el.webauthnUnlockBox.classList.remove('hidden');
+      } else {
+        el.webauthnUnlockBox.classList.add('hidden');
+      }
+    }
+
+    async function registerWebAuthnCredential() {
+      const info = getProtocolInfo();
+      if (!info.isWebAuthnContext) {
+        showToast('WebAuthnは https:// または http://localhost で利用できます', 'error');
+        return;
+      }
+
+      try {
+        const challenge = window.crypto.getRandomValues(new Uint8Array(32));
+        const userId = window.crypto.getRandomValues(new Uint8Array(16));
+        const rpId = window.location.hostname || undefined;
+
+        const publicKeyCredentialCreationOptions = {
+          challenge,
+          rp: {
+            name: 'PassVault',
+            ...(rpId ? { id: rpId } : {}),
+          },
+          user: {
+            id: userId,
+            name: 'passvault-user',
+            displayName: 'PassVault User',
+          },
+          pubKeyCredParams: [
+            { alg: -7, type: 'public-key' },  // ES256
+            { alg: -257, type: 'public-key' }, // RS256
+          ],
+          authenticatorSelection: {
+            authenticatorAttachment: 'platform',
+            userVerification: 'required',
+          },
+          timeout: 60000,
+          attestation: 'none',
+        };
+
+        const credential = await navigator.credentials.create({
+          publicKey: publicKeyCredentialCreationOptions,
+        });
+
+        if (!credential || !credential.rawId) {
+          throw new Error('Credential creation cancelled');
+        }
+
+        const credIdB64 = bufferToBase64(credential.rawId);
+        localStorage.setItem(STORAGE_KEY_WEBAUTHN, credIdB64);
+        state.webauthnCredIdB64 = credIdB64;
+        updateWebAuthnUI();
+        showToast('端末の生体認証（指紋・Face ID等）を登録しました');
+      } catch (err) {
+        console.error('WebAuthn登録エラー:', err);
+        showToast('生体認証の登録がキャンセルまたは失敗しました', 'error');
+      }
+    }
+
+    async function attemptBiometricUnlock() {
+      const info = getProtocolInfo();
+      if (!info.isWebAuthnContext || !state.webauthnCredIdB64) {
+        showToast('生体認証が利用できない環境または未登録です', 'error');
+        return;
+      }
+
+      el.biometricStatusMsg.classList.remove('hidden');
+      el.biometricStatusMsg.textContent = '端末の生体認証を確認中...';
+
+      try {
+        const challenge = window.crypto.getRandomValues(new Uint8Array(32));
+        const credIdBuf = base64ToBuffer(state.webauthnCredIdB64);
+        const rpId = window.location.hostname || undefined;
+
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge,
+            allowCredentials: [
+              {
+                id: credIdBuf,
+                type: 'public-key',
+              },
+            ],
+            userVerification: 'required',
+            timeout: 60000,
+            ...(rpId ? { rpId } : {}),
+          },
+        });
+
+        if (assertion) {
+          // WebAuthn検証完了後、AES復号用のマスターパスワード入力欄へ誘導
+          el.biometricStatusMsg.textContent = '生体認証を確認しました。AES復号のためマスターパスワードを入力してください。';
+          el.unlockPasswordInput.focus();
+          showToast('生体認証を確認しました。マスターパスワードを入力してください', 'info');
+        }
+      } catch (err) {
+        console.error('WebAuthn認証エラー:', err);
+        el.biometricStatusMsg.textContent = '生体認証に失敗またはキャンセルされました。マスターパスワードを入力してください。';
+        showToast('生体認証に失敗しました', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 3. データ永続化（保存・読み込み）
+    // =========================================================================
+    function loadPreferences() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_PREFS);
+        if (raw) {
+          const prefs = JSON.parse(raw);
+          if (typeof prefs.showServiceOnButtons === 'boolean') {
+            state.showServiceOnButtons = prefs.showServiceOnButtons;
+          }
+          if (prefs.protocolBannerDismissed) {
+            el.protocolStatusBanner.classList.add('hidden');
+          }
+        }
+      } catch (e) {
+        console.error('設定の読み込みに失敗しました:', e);
+      }
+      el.toggleShowServiceOnButtons.checked = state.showServiceOnButtons;
+    }
+
+    function savePreferences() {
+      try {
+        const current = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFS) || '{}');
+        localStorage.setItem(
+          STORAGE_KEY_PREFS,
+          JSON.stringify({
+            ...current,
+            showServiceOnButtons: state.showServiceOnButtons,
+          })
+        );
+      } catch (e) {
+        console.error('設定の保存に失敗しました:', e);
+      }
+    }
+
+    async function saveEntries() {
+      try {
+        if (state.isEncrypted && state.activeMasterPassword) {
+          const encryptedStr = await encryptEntriesData(state.entries, state.activeMasterPassword);
+          localStorage.setItem(STORAGE_KEY_ENCRYPTED, encryptedStr);
+          localStorage.removeItem(STORAGE_KEY_DATA);
+        } else {
+          localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(state.entries));
+          localStorage.removeItem(STORAGE_KEY_ENCRYPTED);
+        }
+      } catch (e) {
+        console.error('データの保存に失敗しました:', e);
+        showToast('データの保存中にエラーが発生しました', 'error');
+      }
+    }
+
+    function getDefaultSampleEntries() {
+      return [
+        {
+          id: 'sample-1',
+          serviceName: 'サンプル：Amazon',
+          username: 'sample.user@example.com',
+          password: 'Amz#Sample2026!Pass',
+          note: 'サンプルデータです。編集または削除してご利用ください。',
+          updatedAt: Date.now(),
+        },
+        {
+          id: 'sample-2',
+          serviceName: 'サンプル：社内システム',
+          username: 'emp_00421',
+          password: 'Corp$Login9981@Secure',
+          note: '勤怠・経費精算ポータル',
+          updatedAt: Date.now(),
+        },
+      ];
+    }
+
+    function initData() {
+      renderProtocolBanner();
+      loadPreferences();
+      loadWebAuthnCredId();
+
+      const encryptedRaw = localStorage.getItem(STORAGE_KEY_ENCRYPTED);
+      if (encryptedRaw) {
+        state.isEncrypted = true;
+        state.isLocked = true;
+        updateSecurityUI();
+        return;
+      }
+
+      const plainRaw = localStorage.getItem(STORAGE_KEY_DATA);
+      if (plainRaw) {
+        try {
+          state.entries = JSON.parse(plainRaw);
+        } catch (e) {
+          state.entries = [];
+        }
+      } else {
+        state.entries = getDefaultSampleEntries();
+        saveEntries();
+      }
+
+      updateSecurityUI();
+      renderCards();
+    }
+
+    // =========================================================================
+    // 4. クリップボードコピー & トースト通知
+    // =========================================================================
+    function copyTextToClipboard(text) {
+      const textArea = document.createElement('textarea');
+      textArea.value = text;
+      textArea.style.position = 'fixed';
+      textArea.style.top = '-9999px';
+      textArea.style.left = '-9999px';
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+
+      let success = false;
+      try {
+        success = document.execCommand('copy');
+      } catch (err) {
+        success = false;
+      }
+      document.body.removeChild(textArea);
+
+      if (!success && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+        success = true;
+      }
+      return success;
+    }
+
+    function showToast(message, type = 'success') {
+      const toast = document.createElement('div');
+      const bgClass =
+        type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-emerald-600 text-white';
+
+      toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2.5 transform transition-all duration-200 translate-y-2 opacity-0`;
+      toast.innerHTML = `
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          ${
+            type === 'error'
+              ? '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />'
+              : '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />'
+          }
+        </svg>
+        <span class="truncate">${escapeHtml(message)}</span>
+      `;
+
+      el.toastContainer.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 220);
+      }, 2400);
+    }
+
+    function triggerButtonCopyFeedback(buttonEl, originalHtml) {
+      buttonEl.classList.add('ring-2', 'ring-emerald-400', '!bg-emerald-600', '!text-white', '!border-emerald-600');
+      buttonEl.innerHTML = `
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        <span>コピー完了！</span>
+      `;
+      setTimeout(() => {
+        buttonEl.classList.remove('ring-2', 'ring-emerald-400', '!bg-emerald-600', '!text-white', '!border-emerald-600');
+        buttonEl.innerHTML = originalHtml;
+      }, 1300);
+    }
+
+    // =========================================================================
+    // 5. カード描画 & インタラクション
+    // =========================================================================
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderCards() {
+      const query = state.searchQuery.trim().toLowerCase();
+      const filtered = state.entries.filter((item) => {
+        if (!query) return true;
+        return (
+          item.serviceName.toLowerCase().includes(query) ||
+          item.username.toLowerCase().includes(query) ||
+          (item.note && item.note.toLowerCase().includes(query))
+        );
+      });
+
+      el.itemCountBadge.textContent = `${filtered.length} 件`;
+
+      if (filtered.length === 0) {
+        el.cardsGrid.innerHTML = '';
+        el.emptyState.classList.remove('hidden');
+        if (state.entries.length > 0 && query) {
+          el.emptyStateTitle.textContent = `「${state.searchQuery}」に一致する項目がありません`;
+          el.emptyStateDesc.textContent = '別のキーワードで検索するか、検索バーをクリアしてください。';
+          el.btnEmptyAdd.classList.add('hidden');
+        } else {
+          el.emptyStateTitle.textContent = '登録されているデータがありません';
+          el.emptyStateDesc.textContent = '右上の「新規登録」ボタンから、よく使うサービス名・ID・パスワードを登録してください。';
+          el.btnEmptyAdd.classList.remove('hidden');
+        }
+        return;
+      }
+
+      el.emptyState.classList.add('hidden');
+      const isSearching = query.length > 0;
+
+      el.cardsGrid.innerHTML = filtered
+        .map((item, idx) => {
+          const isRevealed = state.revealedCardIds.has(item.id);
+          const maskedPassword = '••••••••••••';
+          const userBtnLabel = state.showServiceOnButtons
+            ? `${escapeHtml(item.serviceName)}（ID）`
+            : 'ユーザー名をコピー';
+          const passBtnLabel = state.showServiceOnButtons
+            ? `${escapeHtml(item.serviceName)}（PW）`
+            : 'パスワードをコピー';
+
+          return `
+            <article class="bg-white rounded-2xl shadow-sm hover:shadow-md border border-slate-200/90 p-4 flex flex-col justify-between transition group" data-id="${escapeHtml(item.id)}">
+              <div>
+                <div class="flex items-start justify-between gap-2 mb-3">
+                  <div class="min-w-0 flex-1">
+                    <h3 class="text-base font-bold text-slate-900 truncate" title="${escapeHtml(item.serviceName)}">
+                      ${escapeHtml(item.serviceName)}
+                    </h3>
+                    ${
+                      item.note
+                        ? `<p class="text-[11px] text-slate-400 truncate mt-0.5" title="${escapeHtml(item.note)}">${escapeHtml(item.note)}</p>`
+                        : ''
+                    }
+                  </div>
+
+                  <div class="flex items-center gap-0.5 shrink-0">
+                    ${
+                      !isSearching
+                        ? `
+                      <button type="button" data-action="move-up" data-id="${escapeHtml(item.id)}"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                        title="上へ移動" ${idx === 0 ? 'disabled' : ''}>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+                        </svg>
+                      </button>
+                      <button type="button" data-action="move-down" data-id="${escapeHtml(item.id)}"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                        title="下へ移動" ${idx === filtered.length - 1 ? 'disabled' : ''}>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </button>
+                    `
+                        : ''
+                    }
+                    <button type="button" data-action="edit" data-id="${escapeHtml(item.id)}"
+                      class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                      title="編集">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
+                    <button type="button" data-action="delete" data-id="${escapeHtml(item.id)}"
+                      class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      title="削除">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="bg-slate-50 rounded-xl px-3 py-2 mb-3.5 border border-slate-100 space-y-1 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-400 shrink-0">ID:</span>
+                    <span class="font-mono text-slate-700 truncate select-all">${escapeHtml(item.username)}</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-400 shrink-0">PW:</span>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="font-mono text-slate-700 truncate ${isRevealed ? 'select-all' : 'tracking-wider'}">
+                        ${isRevealed ? escapeHtml(item.password) : maskedPassword}
+                      </span>
+                      <button type="button" data-action="toggle-reveal" data-id="${escapeHtml(item.id)}"
+                        class="text-slate-400 hover:text-slate-700 p-0.5 rounded cursor-pointer shrink-0"
+                        title="${isRevealed ? 'パスワードを隠す' : 'パスワードを表示'}">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          ${
+                            isRevealed
+                              ? '<path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />'
+                              : '<path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />'
+                          }
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ユーザー名コピー & パスワードコピーの2つのボタン -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" data-action="copy-username" data-id="${escapeHtml(item.id)}"
+                  class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-800 border border-slate-300/80 shadow-2xs transition cursor-pointer overflow-hidden"
+                  title="「${escapeHtml(item.serviceName)}」のユーザー名をコピー">
+                  <svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                  <span class="truncate">${userBtnLabel}</span>
+                </button>
+
+                <button type="button" data-action="copy-password" data-id="${escapeHtml(item.id)}"
+                  class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white border border-indigo-600 shadow-xs transition cursor-pointer overflow-hidden"
+                  title="「${escapeHtml(item.serviceName)}」のパスワードをコピー">
+                  <svg class="w-4 h-4 text-indigo-100 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                  </svg>
+                  <span class="truncate">${passBtnLabel}</span>
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    el.cardsGrid.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const index = state.entries.findIndex((item) => item.id === id);
+      if (index === -1) return;
+      const item = state.entries[index];
+
+      if (action === 'copy-username') {
+        const originalHtml = btn.innerHTML;
+        copyTextToClipboard(item.username);
+        triggerButtonCopyFeedback(btn, originalHtml);
+        showToast(`「${item.serviceName}」のユーザー名をコピーしました`);
+      } else if (action === 'copy-password') {
+        const originalHtml = btn.innerHTML;
+        copyTextToClipboard(item.password);
+        triggerButtonCopyFeedback(btn, originalHtml);
+        showToast(`「${item.serviceName}」のパスワードをコピーしました`);
+      } else if (action === 'toggle-reveal') {
+        if (state.revealedCardIds.has(id)) {
+          state.revealedCardIds.delete(id);
+        } else {
+          state.revealedCardIds.add(id);
+        }
+        renderCards();
+      } else if (action === 'edit') {
+        openEntryModal(item);
+      } else if (action === 'delete') {
+        const confirmed = await showConfirmDialog(
+          '削除の確認',
+          `「${item.serviceName}」のアカウント情報を削除してもよろしいですか？`
+        );
+        if (confirmed) {
+          state.entries.splice(index, 1);
+          state.revealedCardIds.delete(id);
+          await saveEntries();
+          renderCards();
+          showToast(`「${item.serviceName}」を削除しました`, 'info');
+        }
+      } else if (action === 'move-up' && index > 0) {
+        [state.entries[index - 1], state.entries[index]] = [state.entries[index], state.entries[index - 1]];
+        await saveEntries();
+        renderCards();
+      } else if (action === 'move-down' && index < state.entries.length - 1) {
+        [state.entries[index + 1], state.entries[index]] = [state.entries[index], state.entries[index + 1]];
+        await saveEntries();
+        renderCards();
+      }
+    });
+
+    // =========================================================================
+    // 6. 新規登録・編集モーダル & パスワード自動生成
+    // =========================================================================
+    function openEntryModal(editItem = null) {
+      el.generatorPanel.classList.add('hidden');
+      el.inputPassword.type = 'password';
+
+      if (editItem) {
+        el.entryModalTitle.textContent = 'アカウント情報の編集';
+        el.entryId.value = editItem.id;
+        el.inputServiceName.value = editItem.serviceName;
+        el.inputUsername.value = editItem.username;
+        el.inputPassword.value = editItem.password;
+        el.inputNote.value = editItem.note || '';
+      } else {
+        el.entryModalTitle.textContent = '新規アカウント登録';
+        el.entryId.value = '';
+        el.inputServiceName.value = '';
+        el.inputUsername.value = '';
+        el.inputPassword.value = '';
+        el.inputNote.value = '';
+      }
+
+      el.entryModal.classList.remove('hidden');
+      setTimeout(() => el.inputServiceName.focus(), 50);
+    }
+
+    function closeEntryModal() {
+      el.entryModal.classList.add('hidden');
+    }
+
+    function generateStrongPassword(length = 16, includeSymbols = true) {
+      const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const lower = 'abcdefghijkmnopqrstuvwxyz';
+      const digits = '23456789';
+      const symbols = '!@#$%^&*()-_=+[]{}?';
+      let charset = upper + lower + digits + (includeSymbols ? symbols : '');
+
+      const randomValues = new Uint32Array(length);
+      window.crypto.getRandomValues(randomValues);
+
+      let result = '';
+      for (let i = 0; i < length; i++) {
+        result += charset[randomValues[i] % charset.length];
+      }
+      return result;
+    }
+
+    el.btnOpenAddModal.addEventListener('click', () => openEntryModal());
+    el.btnEmptyAdd.addEventListener('click', () => openEntryModal());
+    el.btnCloseEntryModal.addEventListener('click', closeEntryModal);
+    el.btnCancelEntryModal.addEventListener('click', closeEntryModal);
+
+    el.btnToggleInputPwVisibility.addEventListener('click', () => {
+      el.inputPassword.type = el.inputPassword.type === 'password' ? 'text' : 'password';
+    });
+
+    el.btnToggleGenerator.addEventListener('click', () => {
+      el.generatorPanel.classList.toggle('hidden');
+    });
+
+    el.genLengthSlider.addEventListener('input', (e) => {
+      el.genLengthVal.textContent = e.target.value;
+    });
+
+    el.btnExecuteGenerate.addEventListener('click', () => {
+      const len = parseInt(el.genLengthSlider.value, 10);
+      const useSymbols = el.genIncludeSymbols.checked;
+      el.inputPassword.value = generateStrongPassword(len, useSymbols);
+      el.inputPassword.type = 'text';
+      showToast('強力なパスワードを生成しました', 'info');
+    });
+
+    el.entryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = el.entryId.value;
+      const serviceName = el.inputServiceName.value.trim();
+      const username = el.inputUsername.value.trim();
+      const password = el.inputPassword.value;
+      const note = el.inputNote.value.trim();
+
+      if (!serviceName || !username || !password) return;
+
+      if (id) {
+        const idx = state.entries.findIndex((item) => item.id === id);
+        if (idx !== -1) {
+          state.entries[idx] = {
+            ...state.entries[idx],
+            serviceName,
+            username,
+            password,
+            note,
+            updatedAt: Date.now(),
+          };
+        }
+        showToast(`「${serviceName}」を更新しました`);
+      } else {
+        state.entries.unshift({
+          id: 'pw-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          serviceName,
+          username,
+          password,
+          note,
+          updatedAt: Date.now(),
+        });
+        showToast(`「${serviceName}」を登録しました`);
+      }
+
+      await saveEntries();
+      renderCards();
+      closeEntryModal();
+    });
+
+    // =========================================================================
+    // 7. 検索・表示オプション・ガイドモーダル
+    // =========================================================================
+    el.searchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      el.btnClearSearch.classList.toggle('hidden', state.searchQuery.length === 0);
+      renderCards();
+    });
+
+    el.btnClearSearch.addEventListener('click', () => {
+      state.searchQuery = '';
+      el.searchInput.value = '';
+      el.btnClearSearch.classList.add('hidden');
+      renderCards();
+      el.searchInput.focus();
+    });
+
+    el.toggleShowServiceOnButtons.addEventListener('change', (e) => {
+      state.showServiceOnButtons = e.target.checked;
+      savePreferences();
+      renderCards();
+    });
+
+    el.btnWebGuideModal.addEventListener('click', openWebGuideModal);
+    el.btnOpenGuideFromBanner.addEventListener('click', openWebGuideModal);
+    el.btnCloseWebGuideModal.addEventListener('click', () => el.webGuideModal.classList.add('hidden'));
+    el.btnCloseWebGuideBottom.addEventListener('click', () => el.webGuideModal.classList.add('hidden'));
+
+    el.btnDismissProtocolBanner.addEventListener('click', () => {
+      el.protocolStatusBanner.classList.add('hidden');
+      try {
+        const current = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFS) || '{}');
+        localStorage.setItem(STORAGE_KEY_PREFS, JSON.stringify({ ...current, protocolBannerDismissed: true }));
+      } catch (e) {}
+    });
+
+    // =========================================================================
+    // 8. マスターパスワード暗号化・WebAuthn生体認証・ロック画面制御
+    // =========================================================================
+    function updateSecurityUI() {
+      if (state.isEncrypted) {
+        el.labelMasterLock.textContent = '暗号化中 / ロック';
+        el.iconMasterLock.classList.remove('text-amber-400');
+        el.iconMasterLock.classList.add('text-emerald-400');
+      } else {
+        el.labelMasterLock.textContent = '暗号化ロック設定';
+        el.iconMasterLock.classList.remove('text-emerald-400');
+        el.iconMasterLock.classList.add('text-amber-400');
+      }
+
+      if (state.isLocked) {
+        el.lockScreenOverlay.classList.remove('hidden');
+        el.unlockPasswordInput.value = '';
+        el.unlockErrorMsg.classList.add('hidden');
+        el.biometricStatusMsg.classList.add('hidden');
+        updateWebAuthnUI();
+        setTimeout(() => el.unlockPasswordInput.focus(), 50);
+      } else {
+        el.lockScreenOverlay.classList.add('hidden');
+      }
+    }
+
+    el.btnMasterLockAction.addEventListener('click', () => {
+      el.setupMasterError.classList.add('hidden');
+      el.newMasterPw.value = '';
+      el.confirmMasterPw.value = '';
+
+      if (state.isEncrypted) {
+        el.masterSetupSection.classList.add('hidden');
+        el.masterManageSection.classList.remove('hidden');
+        updateWebAuthnUI();
+      } else {
+        el.masterSetupSection.classList.remove('hidden');
+        el.masterManageSection.classList.add('hidden');
+      }
+      el.masterModal.classList.remove('hidden');
+    });
+
+    el.btnCloseMasterModal.addEventListener('click', () => el.masterModal.classList.add('hidden'));
+    el.btnCancelMasterSetup.addEventListener('click', () => el.masterModal.classList.add('hidden'));
+
+    el.setupMasterForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pw1 = el.newMasterPw.value;
+      const pw2 = el.confirmMasterPw.value;
+
+      if (pw1.length < 4) {
+        el.setupMasterError.textContent = '4文字以上のマスターパスワードを入力してください。';
+        el.setupMasterError.classList.remove('hidden');
+        return;
+      }
+      if (pw1 !== pw2) {
+        el.setupMasterError.textContent = '確認用のパスワードが一致しません。';
+        el.setupMasterError.classList.remove('hidden');
+        return;
+      }
+
+      state.isEncrypted = true;
+      state.activeMasterPassword = pw1;
+      await saveEntries();
+      updateSecurityUI();
+      el.masterModal.classList.add('hidden');
+      showToast('AES-256暗号化を有効にしました');
+    });
+
+    el.btnRegisterBiometric.addEventListener('click', registerWebAuthnCredential);
+
+    el.btnClearBiometric.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY_WEBAUTHN);
+      state.webauthnCredIdB64 = null;
+      updateWebAuthnUI();
+      showToast('生体認証の登録を解除しました', 'info');
+    });
+
+    el.btnBiometricUnlock.addEventListener('click', attemptBiometricUnlock);
+
+    el.btnLockNow.addEventListener('click', () => {
+      state.activeMasterPassword = null;
+      state.entries = [];
+      state.revealedCardIds.clear();
+      state.isLocked = true;
+      el.masterModal.classList.add('hidden');
+      renderCards();
+      updateSecurityUI();
+    });
+
+    el.btnDisableEncryption.addEventListener('click', async () => {
+      const confirmed = await showConfirmDialog(
+        '暗号化の解除',
+        'マスターパスワードを解除し、暗号化なしの通常保存に戻しますか？'
+      );
+      if (!confirmed) return;
+
+      state.isEncrypted = false;
+      state.activeMasterPassword = null;
+      await saveEntries();
+      updateSecurityUI();
+      el.masterModal.classList.add('hidden');
+      showToast('マスターパスワード暗号化を解除しました', 'info');
+    });
+
+    el.unlockForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pw = el.unlockPasswordInput.value;
+      const encryptedRaw = localStorage.getItem(STORAGE_KEY_ENCRYPTED);
+      if (!encryptedRaw) return;
+
+      try {
+        const decryptedEntries = await decryptEntriesData(encryptedRaw, pw);
+        state.entries = decryptedEntries;
+        state.activeMasterPassword = pw;
+        state.isLocked = false;
+        updateSecurityUI();
+        renderCards();
+        showToast('ロックを解除しました');
+      } catch (err) {
+        el.unlockErrorMsg.classList.remove('hidden');
+        el.unlockPasswordInput.select();
+      }
+    });
+
+    // =========================================================================
+    // 9. バックアップ（JSONエクスポート・インポート）
+    // =========================================================================
+    el.btnBackupModal.addEventListener('click', () => {
+      el.backupModal.classList.remove('hidden');
+    });
+
+    el.btnCloseBackupModal.addEventListener('click', () => {
+      el.backupModal.classList.add('hidden');
+    });
+
+    el.btnExportJson.addEventListener('click', () => {
+      const exportPayload = {
+        app: 'PassVault',
+        exportedAt: new Date().toISOString(),
+        entries: state.entries,
+      };
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `passvault_backup_${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('バックアップファイルをダウンロードしました');
+    });
+
+    el.inputImportJson.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const importedList = Array.isArray(parsed) ? parsed : parsed.entries;
+
+          if (!Array.isArray(importedList)) {
+            throw new Error('Invalid format');
+          }
+
+          const validItems = importedList
+            .filter((item) => item && item.serviceName && item.username && item.password)
+            .map((item) => ({
+              id: 'pw-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+              serviceName: String(item.serviceName),
+              username: String(item.username),
+              password: String(item.password),
+              note: item.note ? String(item.note) : '',
+              updatedAt: Date.now(),
+            }));
+
+          if (validItems.length === 0) {
+            showToast('有効なデータが見つかりませんでした', 'error');
+            return;
+          }
+
+          state.entries = [...validItems, ...state.entries];
+          await saveEntries();
+          renderCards();
+          el.backupModal.classList.add('hidden');
+          showToast(`${validItems.length} 件のデータを読み込みました`);
+        } catch (err) {
+          showToast('ファイルの読み込みに失敗しました（JSON形式を確認してください）', 'error');
+        } finally {
+          el.inputImportJson.value = '';
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // =========================================================================
+    // 10. カスタム確認ダイアログ & キーボードショートカット
+    // =========================================================================
+    function showConfirmDialog(title, message) {
+      return new Promise((resolve) => {
+        el.confirmDialogTitle.textContent = title;
+        el.confirmDialogMessage.textContent = message;
+        el.confirmDialogModal.classList.remove('hidden');
+
+        const cleanup = (result) => {
+          el.confirmDialogModal.classList.add('hidden');
+          el.btnConfirmOk.removeEventListener('click', onOk);
+          el.btnConfirmCancel.removeEventListener('click', onCancel);
+          resolve(result);
+        };
+
+        const onOk = () => cleanup(true);
+        const onCancel = () => cleanup(false);
+
+        el.btnConfirmOk.addEventListener('click', onOk);
+        el.btnConfirmCancel.addEventListener('click', onCancel);
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        el.entryModal.classList.add('hidden');
+        el.masterModal.classList.add('hidden');
+        el.backupModal.classList.add('hidden');
+        el.webGuideModal.classList.add('hidden');
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', initData);
+  </script>
+</body>
+</html>
